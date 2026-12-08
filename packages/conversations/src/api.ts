@@ -259,6 +259,7 @@ export interface ConversationService {
   ): Promise<MessageView & { speakBudget?: { last2h: number; sinceHuman: number } }>;
   resume(context: RequestContext): Promise<void>;
   /** Pause queue dispatch only if the service is still idle after pending dispatches settle. */
+  setStartupHold?(held: boolean): void;
   tryPauseDispatch(isIdle: () => boolean): Promise<boolean>;
   close(): Promise<void>;
 }

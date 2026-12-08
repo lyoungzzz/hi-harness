@@ -942,6 +942,7 @@ export async function assembleRuntime(
   const conversations = bundle.chat;
   return {
     previewRuntimeFile,
+    upgradeConversationModels,
     desktopGoals: createDesktopGoals(
       storage,
       bundle.conversations,
@@ -980,11 +981,22 @@ export async function assembleRuntime(
     tools,
     followups,
     updates,
+    beginClose: () => bundle.beginClose(),
     async close() {
       await outputs.close();
       await conversationIntegration?.close();
       await subagentResults.close();
-      await conversations.close();
+      // If a background prewarm RPC (e.g. Codex thread/start) is stuck during shutdown,
+      // close the runtime host after 2s so pending RPCs abort cleanly within the 10s budget.
+      const abortStuckPrewarm = setTimeout(() => {
+        void runtimes.close().catch(() => {});
+      }, 2_000);
+      abortStuckPrewarm.unref();
+      try {
+        await conversations.close();
+      } finally {
+        clearTimeout(abortStuckPrewarm);
+      }
       await runtimes.close();
       await goalWorkspace.drain();
     },

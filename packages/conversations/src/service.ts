@@ -210,6 +210,7 @@ export function createConversationService(deps: ConversationDependencies): Conve
   let closed = false;
   let stopping = false;
   let dispatchPaused = false;
+  let startupHeld = false;
   const cursor = (state: ConversationRows) =>
     state.control.value.streamId + ':' + state.control.value.cursor;
   function observeQuery(context: RequestContext, message: MessageView, trigger?: RunTrigger) {
@@ -1300,7 +1301,7 @@ export function createConversationService(deps: ConversationDependencies): Conve
     }
   }
   function tick() {
-    if (closed || stopping || dispatchPaused) return;
+    if (closed || stopping || dispatchPaused || startupHeld) return;
     for (const context of contexts.values()) {
       const queued = pending.get(key(context));
       const due = Object.entries(queued?.expires ?? {})
@@ -3044,6 +3045,11 @@ export function createConversationService(deps: ConversationDependencies): Conve
       await read(context, () => undefined);
       await deliverReplyFallbacks(context);
       wake(context);
+    },
+    setStartupHold(held: boolean) {
+      if (startupHeld === held) return;
+      startupHeld = held;
+      if (!held) tick();
     },
     async tryPauseDispatch(isIdle) {
       if (closed || stopping || dispatchPaused || !isIdle()) return false;
